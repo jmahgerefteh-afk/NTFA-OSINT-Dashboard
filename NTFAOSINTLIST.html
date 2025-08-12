@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSINT Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --header-bg: #ffffff;
+            --card-bg: #ffffff;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --border-color: #dadce0;
+            --accent-blue: #1a73e8;
+            --accent-blue-bg: #e8f0fe;
+            --shadow-color: rgba(60,64,67,.3);
+            --shadow-color-light: rgba(60,64,67,.15);
+            --background-pattern: url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g fill="%23d2e3fc" fill-opacity="0.4"><circle fill="%23d2e3fc" cx="50" cy="50" r="4"/></g></svg>');
+        }
+
+        html.dark-mode {
+            --bg-color: #202124;
+            --header-bg: #292a2d;
+            --card-bg: #292a2d;
+            --text-primary: #e8eaed;
+            --text-secondary: #9aa0a6;
+            --border-color: #3c4043;
+            --accent-blue: #8ab4f8;
+            --accent-blue-bg: rgba(138, 180, 248, 0.12);
+            --shadow-color: rgba(0,0,0,.3);
+            --shadow-color-light: rgba(0,0,0,.15);
+            --background-pattern: url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g fill="%233c4043" fill-opacity="0.4"><circle fill="%233c4043" cx="50" cy="50" r="4"/></g></svg>');
+        }
+
+        body {
+            font-family: 'Google Sans', 'Roboto', sans-serif;
+            background-color: var(--bg-color);
+            background-image: var(--background-pattern);
+            color: var(--text-primary);
+            transition: background-color .3s, color .3s;
+        }
+
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1rem;
+            transition: box-shadow .3s, transform .3s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card:hover {
+            box-shadow: 0 2px 8px 2px var(--shadow-color-light), 0 2px 4px 0 var(--shadow-color);
+            transform: translateY(-4px);
+        }
+        .card-title {
+            font-size: 1rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            color: var(--text-primary);
+            gap: 0.75rem;
+        }
+        .card-title .region-icon {
+            font-size: 1.25rem;
+        }
+        .card-title img, .card-title .favicon-placeholder {
+            width: 1.5rem; height: 1.5rem;
+            border-radius: 6px;
+            flex-shrink: 0;
+        }
+        .favicon-placeholder { display: grid; place-items: center; background-color: #e0e0e0; }
+        .card-actions { margin-top: 1rem; display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem; }
+        .action-btn {
+            color: var(--accent-blue);
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center; justify-content: center;
+            transition: background-color .3s;
+            background-color: transparent; border: none; cursor: pointer;
+        }
+        .action-btn:hover { background-color: var(--accent-blue-bg); }
+        .action-btn .material-symbols-outlined { font-size: 20px; }
+        .category-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-left: 0.5rem; }
+        #toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); background-color: #323232; color: white; padding: 1rem 1.5rem; border-radius: 8px; z-index: 1000; opacity: 0; transition: opacity 0.5s, transform 0.5s; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        /* Dark Mode Toggle */
+        .theme-switch-wrapper { display: flex; align-items: center; gap: 8px; }
+        .theme-switch { display: inline-block; height: 20px; position: relative; width: 40px; }
+        .theme-switch input { display:none; }
+        .slider { background-color: #ccc; bottom: 0; cursor: pointer; left: 0; position: absolute; right: 0; top: 0; transition: .4s; border-radius: 20px; }
+        .slider:before { background-color: #fff; bottom: 2px; content: ""; height: 16px; left: 2px; position: absolute; transition: .4s; width: 16px; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent-blue); }
+        input:checked + .slider:before { transform: translateX(20px); }
+    </style>
+</head>
+<body>
+    <header class="bg-white/80 dark:bg-header-bg/80 backdrop-blur-sm sticky top-0 z-50 border-b border-border-color">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-xl font-medium text-text-secondary">OSINT Dashboard</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="max-w-lg w-full lg:max-w-xs">
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <span class="material-symbols-outlined text-text-secondary">search</span>
+                            </div>
+                            <input id="searchInput" onkeyup="filterLinks()" name="search" class="block w-full pl-10 pr-3 py-2 border border-border-color rounded-full leading-5 bg-card-bg text-text-primary placeholder-text-secondary focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-accent-blue focus:border-accent-blue sm:text-sm" placeholder="Search by title or region..." type="search">
+                        </div>
+                    </div>
+                     <div class="theme-switch-wrapper">
+                         <span class="material-symbols-outlined text-text-secondary">light_mode</span>
+                        <label class="theme-switch" for="theme-checkbox">
+                            <input type="checkbox" id="theme-checkbox" />
+                            <div class="slider"></div>
+                        </label>
+                         <span class="material-symbols-outlined text-text-secondary">dark_mode</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8">
+        <div id="dashboard-content"></div>
+    </main>
+    
+    <button id="addLinkBtn" class="fixed bottom-8 right-8 bg-accent-blue hover:bg-blue-700 dark:hover:bg-blue-500 text-white rounded-2xl p-4 shadow-lg transition-transform duration-300 hover:scale-110">
+        <span class="material-symbols-outlined">add</span>
+    </button>
+    
+    <div id="addLinkModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-[1000]">
+        <div class="relative top-20 mx-auto p-5 border w-full max-w-md shadow-lg rounded-2xl bg-card-bg">
+            <div class="mt-3">
+                <h3 class="text-lg leading-6 font-medium text-text-primary text-center">Add New Link</h3>
+                <form id="addLinkForm" class="mt-4 space-y-4">
+                    <input id="linkUrl" type="url" placeholder="URL" class="w-full px-4 py-2 bg-bg-color text-text-primary border border-border-color rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-blue" required>
+                    <input id="linkTitle" type="text" placeholder="Title (e.g., 🇺🇸 My Link)" class="w-full px-4 py-2 bg-bg-color text-text-primary border border-border-color rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-blue" required>
+                    <select id="linkCategory" class="w-full px-4 py-2 bg-bg-color text-text-primary border border-border-color rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-blue" required></select>
+                </form>
+                <div class="mt-4 border-t border-border-color pt-4">
+                     <form id="addCategoryForm" class="flex items-center gap-2">
+                         <input id="newCategoryName" type="text" placeholder="Or create new category" class="flex-grow px-4 py-2 bg-bg-color text-text-primary border border-border-color rounded-lg focus:outline-none focus:ring-2 focus:ring-accent-blue">
+                         <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">Create</button>
+                     </form>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button id="closeModalBtn" class="px-4 py-2 bg-transparent text-text-secondary rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700">Cancel</button>
+                    <button id="addBtn" form="addLinkForm" type="submit" class="px-6 py-2 bg-accent-blue text-white rounded-lg hover:opacity-90">Add Link</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast"></div>
+
+    <script>
+        const initialData = {
+            "Search Queries": [
+                { url: 'https://news.google.com/search?q=%22No%20Tech%20for%20Apartheid%22%20OR%20%22Project%20Nimbus%22&hl=en-US&gl=US&ceid=US%3Aen', title: '🌍 Google News: "No Tech for Apartheid"' },
+                { url: 'https://news.google.com/search?q=%22student%20protest%22%20AND%20(divestment%20OR%20palestine)&hl=en-US&gl=US&ceid=US%3Aen', title: '🌍 Google News: Student Protests' },
+                { url: 'https://x.com/search?q=(%23NoTechForApartheid)%20OR%20(%23NoAzureForApartheid)%20OR%20(%23StopNimbus)&src=typed_query&f=live', title: '🌍 X.com: #NoTechForApartheid' },
+                { url: 'https://www.reddit.com/search/?q=%22no%20tech%20for%20apartheid%22%20OR%20%22project%20nimbus%22', title: '🌍 Reddit: "No Tech for Apartheid"' },
+                { url: 'https://www.tiktok.com/search?q=%23notechforapartheid', title: '🌍 TikTok: #notechforapartheid' },
+                { url: 'https://www.facebook.com/search/posts?q=%22no%20tech%20for%20apartheid%22', title: '🌍 Facebook: "No Tech for Apartheid"' },
+            ],
+            "Protest & Action Maps": [
+                { url: 'https://www.findaprotest.info/', title: '🌍 Find a Protest (Worldwide)' },
+                { url: 'https://map.palestineaction.org/', title: '🇪🇺 Palestine Action Map (UK)' },
+                { url: 'https://uscpr.org/protests/', title: '🇺🇸 USCPR Protest Listings' }
+            ],
+            "Instagram": [
+                { url: 'https://www.instagram.com/notechforapartheid/', title: '🇺🇸 No Tech for Apartheid' },
+                { url: 'https://www.instagram.com/palestinianyouthmovement/', title: '🇺🇸 Palestinian Youth Movement' },
+                { url: 'https://www.instagram.com/jewishvoiceforpeace/', title: '🇺🇸 Jewish Voice for Peace' },
+                { url: 'https://www.instagram.com/wolpalestine/', title: '🇺🇸 Within Our Lifetime' },
+                { url: 'https://www.instagram.com/bayareapym/', title: '🇺🇸 Bay Area PYM' },
+                { url: 'https://www.instagram.com/nyclaborforpalestine/?hl=en', title: '🇺🇸 NYC Labor for Palestine' },
+                { url: 'https://www.instagram.com/laborforpalestine/?hl=en', title: '🇺🇸 Labor for Palestine' },
+                { url: 'https://www.instagram.com/mpowerchange/?hl=en', title: '🇺🇸 MPower Change' },
+                { url: 'https://www.instagram.com/pslnational/', title: '🇺🇸 PSL National' },
+                { url: 'https://www.instagram.com/codepinkalert/', title: '🇺🇸 Code Pink Alert' },
+                { url: 'https://www.instagram.com/nationalsjp/', title: '🇺🇸 National SJP' },
+                { url: 'https://www.instagram.com/uscpr/', title: '🇺🇸 US Campaign for Palestinian Rights'},
+                { url: 'https://www.instagram.com/theimeu/', title: '🇺🇸 IMEU'},
+                { url: 'https://www.instagram.com/adalahjusticeproject/', title: '🇺🇸 Adalah Justice Project'},
+                { url: 'https://www.instagram.com/notechforapartheid.eu/', title: '🇪🇺 No Tech for Apartheid EU' },
+                { url: 'https://www.instagram.com/pal_action/', title: '🇪🇺 Palestine Action' },
+                { url: 'https://www.instagram.com/palestinesolidarityuk/', title: '🇪🇺 Palestine Solidarity UK' },
+                { url: 'https://www.instagram.com/london4pal/', title: '🇪🇺 London 4 Pal' },
+                { url: 'https://www.instagram.com/pymbritain/', title: '🇪🇺 PYM Britain' },
+                { url: 'https://www.instagram.com/_youthdemand/?hl=en', title: '🇪🇺 Youth Demand' },
+                { url: 'https://www.instagram.com/socialrightsireland/', title: '🇪🇺 Social Rights Ireland' },
+                { url: 'https://www.instagram.com/notechforapartheid_ireland?igsh=bnR5cDlybXk3cHB0', title: '🇪🇺 No Tech for Apartheid Ireland' },
+                { url: 'https://www.instagram.com/bds.movement/?hl=en', title: '🌍 BDS Movement' },
+                { url: 'https://www.instagram.com/samidounnetwork/', title: '🌍 Samidoun Network' },
+                { url: 'https://www.instagram.com/pps_kor/?hl=en', title: '🌏 PPS Kor' },
+            ],
+             "X.com": [
+                { url: 'https://x.com/NoTechApartheid', title: '🇺🇸 No Tech Apartheid' },
+                { url: 'https://x.com/jvplive', title: '🇺🇸 Jewish Voice for Peace' },
+                { url: 'https://x.com/WOLPalestine', title: '🇺🇸 Within Our Lifetime' },
+                { url: 'https://x.com/USCPR_', title: '🇺🇸 USCPR'},
+                { url: 'https://x.com/theIMEU', title: '🇺🇸 IMEU'},
+                { url: 'https://x.com/AdalahJustice', title: '🇺🇸 Adalah Justice Project'},
+                { url: 'https://x.com/answercoalition', title: '🇺🇸 Answer Coalition' },
+                { url: 'https://x.com/pslnational', title: '🇺🇸 PSL National' },
+                { url: 'https://x.com/codepink', title: '🇺🇸 CODEPINK'},
+                { url: 'https://x.com/Pal_action', title: '🇪🇺 Palestine Action' },
+                { url: 'https://x.com/PSCupdates', title: '🇪🇺 Palestine Solidarity Campaign'},
+                { url: 'https://x.com/youth_demand', title: '🇪🇺 Youth Demand' },
+                { url: 'https://x.com/UTAW_uk', title: '🇪🇺 UTAW UK' },
+                { url: 'https://x.com/SocialRightsIRL', title: '🇪🇺 Social Rights IRL' },
+                { url: 'https://x.com/BDSmovement', title: '🌍 BDS Movement' },
+                { url: 'https://x.com/SamidounPP', title: '🌍 Samidoun' },
+                { url: 'https://x.com/BDS_Malaysia', title: '🌏 BDS Malaysia' },
+            ],
+            "Facebook": [
+                { url: 'https://www.facebook.com/notechforapartheid', title: '🇺🇸 No Tech For Apartheid' },
+                { url: 'https://www.facebook.com/palestinianyouthmovement', title: '🇺🇸 Palestinian Youth Movement' },
+                { url: 'https://www.facebook.com/JewishVoiceforPeace/', title: '🇺🇸 Jewish Voice for Peace' },
+                { url: 'https://www.facebook.com/wolpalestine', title: '🇺🇸 Within Our Lifetime' },
+                { url: 'https://www.facebook.com/ANSWER.coalition', title: '🇺🇸 ANSWER Coalition' },
+                { url: 'https://www.facebook.com/NationalSJP/', title: '🇺🇸 National SJP' },
+                { url: 'https://www.facebook.com/codepinkalert', title: '🇺🇸 CODEPINK' },
+                { url: 'https://www.facebook.com/uscpr', title: '🇺🇸 USCPR'},
+                { url: 'https://www.facebook.com/PalestineAction', title: '🇪🇺 Palestine Action' },
+                { url: 'https://www.facebook.com/BDSNationalCommittee', title: '🌍 BDS Movement' },
+                { url: 'https://www.facebook.com/SamidounPrisonerSolidarity/', title: '🌍 Samidoun Prisoner Solidarity' },
+            ],
+            "Reddit": [
+                { url: 'https://www.reddit.com/r/Palestine/', title: '🌍 r/Palestine' },
+                { url: 'https://www.reddit.com/r/BDS/', title: '🌍 r/BDS' },
+                { url: 'https://www.reddit.com/r/Socialism/', title: '🌍 r/Socialism' },
+                { url: 'https://www.reddit.com/r/Anarchism/', title: '🌍 r/Anarchism' },
+                { url: 'https://www.reddit.com/r/antiwar/', title: '🌍 r/antiwar' },
+                { url: 'https://www.reddit.com/r/worldnews/', title: '🌍 r/worldnews' },
+            ],
+            "Other Resources": [
+                { url: 'https://www.notechforapartheid.com/', title: '🌍 No Tech for Apartheid Website' },
+                { url: 'https://bdsmovement.net/', title: '🌍 BDS Movement Website'},
+                { url: 'https://electronicintifada.net/', title: '🌍 The Electronic Intifada' },
+                { url: 'https://mondoweiss.net/', title: '🌍 Mondoweiss' },
+                { url: 'https://www.aljazeera.com/tag/palestine/', title: '🌍 Al Jazeera - Palestine'},
+                { url: 'https://theintercept.com/tag/palestine/', title: '🌍 The Intercept - Palestine'},
+                { url: 'https://www.democracynow.org/topics/palestine', title: '🌍 Democracy Now! - Palestine'},
+                { url: 'https://www.hrw.org/middle-east/n-africa/israel/palestine', title: '🌍 Human Rights Watch'},
+                { url: 'https://www.amnesty.org/en/location/middle-east-and-north-africa/israel-and-occupied-palestinian-territories/', title: '🌍 Amnesty International'},
+                { url: 'https://watermelonindex.glide.page/dl/companies/s/b26610/r/mOBMEZXw4LfMr1zSAAoZ', title: '🌍 Watermelon Index' },
+                { url: 'https://www.linkedin.com/company/no-tech-4-apartheid/posts/', title: '🌍 LinkedIn: No Tech 4 Apartheid' },
+                { url: 'https://www.tiktok.com/@notechforapartheid', title: '🌍 TikTok: No Tech for Apartheid' },
+                { url: 'https://bsky.app/profile/notechforapartheid.bsky.social', title: '🌍 Bluesky: No Tech for Apartheid' },
+            ]
+        };
+        let appData = {};
+
+        function loadData() {
+            const savedData = localStorage.getItem('osintDashboardDataV3');
+            if (savedData) {
+                try { return JSON.parse(savedData); } catch(e) { return initialData; }
+            }
+            return initialData;
+        }
+
+        function saveData() {
+            localStorage.setItem('osintDashboardDataV3', JSON.stringify(appData));
+        }
+
+        function createCard(link, category, index) {
+            const hostname = new URL(link.url).hostname;
+            // Extract emoji and title text
+            const firstChar = link.title.trim().split(' ')[0];
+            const isEmoji = /\p{Emoji}/u.test(firstChar);
+            const emoji = isEmoji ? firstChar : '';
+            const titleText = isEmoji ? link.title.substring(firstChar.length).trim() : link.title;
+
+            return `
+                <div class="card link-card" data-title="${link.title}">
+                    <div class="card-title">
+                        ${ isEmoji ? `<span class="region-icon" title="Region">${emoji}</span>` : ''}
+                        <img src="https://www.google.com/s2/favicons?domain=${hostname}&sz=32" alt="" class="favicon" onerror="this.onerror=null;this.style.display='none'; this.nextElementSibling.style.display='grid'">
+                        <span class="favicon-placeholder" style="display:none;"><span class="material-symbols-outlined text-text-secondary">public</span></span>
+                        <span class="truncate">${titleText}</span>
+                    </div>
+                    <div class="card-actions">
+                         <button onclick="copyLink('${link.url}')" class="action-btn" title="Copy Link"><span class="material-symbols-outlined">content_copy</span></button>
+                         <a href="${link.url}" target="_blank" class="action-btn" title="Visit Link"><span class="material-symbols-outlined">open_in_new</span></a>
+                         <button onclick="deleteLink('${category}', ${index})" class="action-btn" title="Delete Link"><span class="material-symbols-outlined text-red-500">delete</span></button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDashboard() {
+            const content = document.getElementById('dashboard-content');
+            content.innerHTML = '';
+            for (const category in appData) {
+                if (appData[category].length === 0) continue;
+                const categorySection = document.createElement('div');
+                categorySection.className = 'mb-12 link-category';
+                categorySection.innerHTML = `
+                    <div class="category-header">
+                        <h2 class="text-xl font-medium text-text-secondary">${category}</h2>
+                        <button onclick="openAllInCategory(this)" class="px-4 py-2 text-sm font-medium text-accent-blue bg-accent-blue-bg rounded-lg hover:opacity-80">Open All</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 link-container">
+                        ${appData[category].map((link, index) => createCard(link, category, index)).join('')}
+                    </div>
+                `;
+                content.appendChild(categorySection);
+            }
+        }
+
+        function filterLinks() {
+            const filter = document.getElementById('searchInput').value.toUpperCase();
+            document.querySelectorAll('.link-card').forEach(card => {
+                const title = card.getAttribute('data-title');
+                card.style.display = title.toUpperCase().includes(filter) ? "" : "none";
+            });
+        }
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        function copyLink(url) {
+            navigator.clipboard.writeText(url).then(() => showToast('Link copied!'), () => showToast('Failed to copy.'));
+        }
+
+        function openAllInCategory(button) {
+            const container = button.closest('.link-category').querySelector('.link-container');
+            container.querySelectorAll('a.action-btn').forEach(link => {
+                 if(link.href) window.open(link.href, '_blank');
+            });
+        }
+
+        function deleteLink(category, index) {
+            if (confirm(`Are you sure you want to delete "${appData[category][index].title}"?`)) {
+                appData[category].splice(index, 1);
+                saveData();
+                renderDashboard();
+                showToast("Link deleted.");
+            }
+        }
+        
+        function setupModal() {
+            const modal = document.getElementById('addLinkModal');
+            const addLinkBtn = document.getElementById('addLinkBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const addLinkForm = document.getElementById('addLinkForm');
+            const addCategoryForm = document.getElementById('addCategoryForm');
+            const categorySelect = document.getElementById('linkCategory');
+            
+            function updateCategoryOptions() {
+                 categorySelect.innerHTML = Object.keys(appData).map(cat => `<option value="${cat}">${cat}</option>`).join('');
+            }
+            
+            addLinkBtn.onclick = () => {
+                updateCategoryOptions();
+                modal.style.display = 'block';
+            };
+
+            closeModalBtn.onclick = () => modal.style.display = 'none';
+            window.onclick = (event) => {
+                if (event.target == modal) modal.style.display = 'none';
+            }
+
+            addLinkForm.onsubmit = (e) => {
+                e.preventDefault();
+                const url = document.getElementById('linkUrl').value;
+                const title = document.getElementById('linkTitle').value;
+                const category = document.getElementById('linkCategory').value;
+                
+                if (url && title && category) {
+                    if (!appData[category]) {
+                        appData[category] = [];
+                    }
+                    appData[category].push({ url, title });
+                    saveData();
+                    renderDashboard();
+                    showToast('Link added successfully!');
+                    modal.style.display = 'none';
+                    addLinkForm.reset();
+                }
+            };
+            
+            addCategoryForm.onsubmit = (e) => {
+                e.preventDefault();
+                const newCategoryName = document.getElementById('newCategoryName').value.trim();
+                if (newCategoryName && !appData.hasOwnProperty(newCategoryName)) {
+                    appData[newCategoryName] = [];
+                    saveData();
+                    updateCategoryOptions();
+                    categorySelect.value = newCategoryName;
+                    document.getElementById('newCategoryName').value = '';
+                    showToast(`Category "${newCategoryName}" created.`);
+                } else if (appData.hasOwnProperty(newCategoryName)) {
+                    showToast(`Category "${newCategoryName}" already exists.`);
+                }
+            };
+        }
+
+        function setupTheme() {
+            const toggle = document.getElementById('theme-checkbox');
+            const setInitialTheme = (theme) => {
+                if (theme === 'dark') {
+                    document.documentElement.classList.add('dark-mode');
+                    toggle.checked = true;
+                } else {
+                    document.documentElement.classList.remove('dark-mode');
+                    toggle.checked = false;
+                }
+            };
+            
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            setInitialTheme(savedTheme);
+
+            toggle.addEventListener('change', () => {
+                if (toggle.checked) {
+                    document.documentElement.classList.add('dark-mode');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark-mode');
+                    localStorage.setItem('theme', 'light');
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            appData = loadData();
+            renderDashboard();
+            setupModal();
+            setupTheme();
+        });
+    </script>
+</body>
+</html>
+```
+
